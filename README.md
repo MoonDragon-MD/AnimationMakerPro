@@ -7,6 +7,10 @@ Unlike the original, this version includes:
 - The ability to add background audio or a song, so the images will play for the duration of the song (if there is more than one song, the time between images will be divided equally)
 - Two supported languages: English and Italian
 
+## Screenshot
+![ENG](https://github.com/MoonDragon-MD/AnimationMakerPro/blob/main/img/ENG.jpeg?raw=true)
+![ITA](https://github.com/MoonDragon-MD/AnimationMakerPro/blob/main/img/ITA.jpeg?raw=true)
+
 # Animation Maker
 
 A tiny, offline Android app for making videos out of image sequences: pick photos,
