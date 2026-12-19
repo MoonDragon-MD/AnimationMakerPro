@@ -1,3 +1,12 @@
+# Animation Maker Pro - By MoonDragon
+
+Unlike the original, this version includes:
+
+- A user guide
+- A system that automatically detects whether a photo is in landscape or portrait orientation
+- The ability to add background audio or a song, so the images will play for the duration of the song (if there is more than one song, the time between images will be divided equally)
+- Two supported languages: English and Italian
+
 # Animation Maker
 
 A tiny, offline Android app for making videos out of image sequences: pick photos,
