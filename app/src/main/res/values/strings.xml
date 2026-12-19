@@ -1,14 +1,21 @@
 <resources>
-    <string name="app_name">Animation Maker</string>
+    <string name="app_name">Animation Maker Pro</string>
     <string name="add_images">Add images</string>
     <string name="export_video">Export video</string>
     <string name="fps_label">Speed: %1$d fps</string>
-    <string name="empty_hint">Tap \"Add images\" to pick photos from your gallery.\nDrag the handle to reorder them.</string>
+    <string name="fps_locked_by_audio">Speed: set by audio duration</string>
+    <string name="empty_hint">Tap "Add images" to pick photos from your gallery.\nDrag the handle to reorder them.</string>
     <string name="remove_image">Remove image</string>
     <string name="drag_handle">Drag to reorder</string>
-    <string name="exporting">Exporting videoâ€¦</string>
+    <string name="exporting">Exporting video…</string>
     <string name="export_success">Saved to Movies/AnimationMaker</string>
     <string name="export_failed">Export failed: %1$s</string>
     <string name="need_at_least_two">Add at least 2 images first</string>
     <string name="permission_needed">Storage permission is needed to save the video</string>
+    <string name="add_audio">Add audio</string>
+    <string name="audio_selected">Audio: %1$s (tap to remove)</string>
+    <string name="audio_duration_unknown">unknown duration</string>
+    <string name="info_button">Guide</string>
+    <string name="info_title">How it works</string>
+    <string name="info_guide">1. Tap "Add images" and pick the photos in the order you want them to appear.\n\n2. Reorder them by dragging the handle on each item; tap the X to remove one.\n\n3. Optional: tap "Add audio" and choose a song (tap again to remove it). With an audio loaded the video lasts exactly as long as the song and each image is shown for song duration ÷ number of images; the speed slider is ignored.\n\n4. Without audio, the speed slider sets how many images per second are shown.\n\n5. Tap "Export video": exporting happens in real time, so it takes about as long as the resulting video. The file is saved in Movies/AnimationMaker and opens with any video player.\n\nCreated by Gh05t-1337\n\nModded by MoonDragon</string>
 </resources>

@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Animation Maker Pro</string>
+    <string name="add_images">Aggiungi immagini</string>
+    <string name="export_video">Esporta video</string>
+    <string name="fps_label">Velocità: %1$d fps</string>
+    <string name="fps_locked_by_audio">Velocità: determinata dall\'audio</string>
+    <string name="empty_hint">Tocca "Aggiungi immagini" per scegliere le foto dalla galleria.\nTrascina la maniglia per riordinarle.</string>
+    <string name="remove_image">Rimuovi immagine</string>
+    <string name="drag_handle">Trascina per riordinare</string>
+    <string name="exporting">Esportazione video…</string>
+    <string name="export_success">Salvato in Film/AnimationMaker</string>
+    <string name="export_failed">Esportazione fallita: %1$s</string>
+    <string name="need_at_least_two">Aggiungi prima almeno 2 immagini</string>
+    <string name="permission_needed">Serve il permesso di archiviazione per salvare il video</string>
+    <string name="add_audio">Aggiungi audio</string>
+    <string name="audio_selected">Audio: %1$s (tocca per rimuovere)</string>
+    <string name="audio_duration_unknown">durata sconosciuta</string>
+    <string name="info_button">Guida</string>
+    <string name="info_title">Come funziona</string>
+    <string name="info_guide">1. Tocca "Aggiungi immagini" e scegli le foto nell\'ordine in cui devono apparire.\n\n2. Riordinale trascinando la maniglia su ciascuna; tocca la X per rimuoverne una.\n\n3. Facoltativo: tocca "Aggiungi audio" e scegli una canzone (tocca di nuovo per rimuoverla). Con un audio caricato il video dura esattamente quanto la canzone e ogni immagine viene mostrata per durata canzone ÷ numero di immagini; lo slider di velocità viene ignorato.\n\n4. Senza audio, lo slider di velocità stabilisce quante immagini al secondo vengono mostrate.\n\n5. Tocca "Esporta video": l\'esportazione avviene in tempo reale, quindi dura più o meno quanto il video finale. Il file viene salvato in Film/AnimationMaker e si apre con qualsiasi player video.\n\nCreata da Gh05t-1337\n\nModificata da MoonDragon</string>
+</resources>

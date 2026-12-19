@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -22,7 +23,13 @@ import com.autismprime.animationmaker.databinding.ActivityMainBinding
 import java.io.File
 import java.io.FileInputStream
 import java.io.OutputStream
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import androidx.exifinterface.media.ExifInterface
+import androidx.appcompat.app.AlertDialog
 
 class MainActivity : AppCompatActivity() {
 
@@ -33,10 +40,19 @@ class MainActivity : AppCompatActivity() {
     private var fps = 12
     private val nextId = AtomicLong(0)
     private var isExporting = false
+    private var audioUri: Uri? = null
 
     private val pickImages =
         registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
             if (uris.isNotEmpty()) addFrames(uris)
+        }
+
+    private val pickAudio =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) {
+                audioUri = uri
+                updateAudioLabel()
+            }
         }
 
     private var pendingExportPermissionRequest = false
@@ -56,6 +72,14 @@ class MainActivity : AppCompatActivity() {
 
         setupList()
         setupFpsControl()
+        
+        binding.buttonInfo.setOnClickListener {
+            AlertDialog.Builder(this, androidx.appcompat.R.style.Theme_AppCompat_Light_Dialog_Alert)
+                .setTitle(R.string.info_title)
+                .setMessage(R.string.info_guide)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+        }
 
         binding.buttonAddImages.setOnClickListener {
             try {
@@ -75,6 +99,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.buttonExport.setOnClickListener { onExportClicked() }
+
+        binding.buttonAddAudio.setOnClickListener { pickAudio.launch("audio/*") }
+        binding.textAudio.setOnClickListener {
+            audioUri = null
+            updateAudioLabel()
+        }
 
         updateEmptyState()
     }
@@ -101,13 +131,60 @@ class MainActivity : AppCompatActivity() {
                 fps = progress + 1 // SeekBar starts at 0; allow 1..30 fps
                 updateFpsLabel()
             }
+
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
     }
 
+    private fun audioDurationMs(uri: Uri): Long? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(this, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    // Formato m:ss (o "N s" se sotto il minuto), con cifre sempre 0-9.
+    private fun formatDuration(ms: Long): String {
+        val totalSec = ms / 1000
+        val min = totalSec / 60
+        val sec = totalSec % 60
+        return if (min > 0) {
+            String.format(Locale.US, "%d:%02d", min, sec)
+        } else {
+            String.format(Locale.US, "%d s", sec)
+        }
+    }
+
+    private fun updateAudioLabel() {
+        val uri = audioUri
+        if (uri == null) {
+            binding.textAudio.visibility = View.GONE
+        } else {
+            val dur = audioDurationMs(uri)?.let { formatDuration(it) }
+                ?: getString(R.string.audio_duration_unknown)
+            binding.textAudio.visibility = View.VISIBLE
+            binding.textAudio.text = getString(R.string.audio_selected, dur)
+        }
+        // Con un audio la durata è fissata dalla traccia: lo slider fps non ha effetto.
+        updateFpsLabel()
+    }
+
     private fun updateFpsLabel() {
-        binding.textFps.text = getString(R.string.fps_label, fps)
+        if (audioUri != null) {
+            binding.textFps.text = getString(R.string.fps_locked_by_audio)
+        } else {
+            binding.textFps.text = getString(R.string.fps_label, fps)
+        }
+        binding.seekFps.isEnabled = !isExporting && audioUri == null
     }
 
     private fun addFrames(uris: List<Uri>) {
@@ -137,10 +214,39 @@ class MainActivity : AppCompatActivity() {
         }
         startExport()
     }
-
+    
+    /** Ritorna 0, 90, 180 o 270: i gradi di rotazione indicati dall'EXIF. */
+    private fun readExifOrientation(context: Context, uri: Uri): Int {
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                when (
+                    ExifInterface(stream).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                ) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                    else -> 0
+                }
+            } ?: 0
+        } catch (_: Exception) {
+            0
+        }
+    }
+    
+    private fun applyExifRotation(bitmap: Bitmap, degrees: Int): Bitmap {
+        if (degrees == 0 || bitmap.isRecycled) return bitmap
+        val matrix = Matrix()
+        matrix.postRotate(degrees.toFloat())
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }
+    
     private fun startExport() {
         val frames = adapter.currentItems()
         val fpsAtExport = fps
+        val audioAtExport = audioUri
 
         isExporting = true
         setExportUiEnabled(false)
@@ -152,7 +258,7 @@ class MainActivity : AppCompatActivity() {
 
         Thread {
             try {
-                exportVideo(frames, fpsAtExport) { done ->
+                exportVideo(frames, fpsAtExport, audioAtExport) { done ->
                     runOnUiThread { binding.progressExport.progress = done }
                 }
                 runOnUiThread {
@@ -181,15 +287,27 @@ class MainActivity : AppCompatActivity() {
     private fun setExportUiEnabled(enabled: Boolean) {
         binding.buttonExport.isEnabled = enabled
         binding.buttonAddImages.isEnabled = enabled
+        binding.buttonAddAudio.isEnabled = enabled
+        binding.seekFps.isEnabled = enabled && audioUri == null
     }
 
-    /** Runs on a background thread. Decodes each image, encodes to mp4, saves via MediaStore. */
-    private fun exportVideo(frames: List<FrameItem>, fps: Int, onProgress: (Int) -> Unit) {
-        // Target resolution: capped so encoding stays fast and memory-light,
-        // based on the first frame's aspect ratio.
-        val (firstW, firstH) = BitmapUtils.readDimensions(this, frames[0].uri)
+    // Runs on a background thread. Decodes each image, encodes to mp4, saves via MediaStore.
+    private fun exportVideo(
+        frames: List<FrameItem>,
+        fps: Int,
+        audioUri: Uri?,
+        onProgress: (Int) -> Unit
+    ) {
+        val orientation = readExifOrientation(this, frames[0].uri)
+        val (rawW, rawH) = BitmapUtils.readDimensions(this, frames[0].uri)
+        val (firstW, firstH) = if (orientation == 90 || orientation == 270) {
+            rawH to rawW
+        } else {
+            rawW to rawH
+        }
         val maxDim = 1280
         val scale = minOf(1f, maxDim.toFloat() / maxOf(firstW, firstH))
+
         // H.264 requires even dimensions.
         var targetW = ((firstW * scale).toInt() / 2) * 2
         var targetH = ((firstH * scale).toInt() / 2) * 2
@@ -197,22 +315,42 @@ class MainActivity : AppCompatActivity() {
         if (targetH <= 0) targetH = 2
 
         val tempFile = File(cacheDir, "export_${System.currentTimeMillis()}.mp4")
-        val encoder = VideoEncoder(tempFile, targetW, targetH, fps)
-        encoder.start()
-        try {
-            frames.forEachIndexed { index, frame ->
-                val bmp = BitmapUtils.decodeSampled(this, frame.uri, maxDim)
-                    ?: throw IllegalStateException("Could not read an image")
-                encoder.addFrame(bmp)
-                bmp.recycle()
-                onProgress(index + 1)
-            }
-        } finally {
-            encoder.finish()
+
+        // NUOVO: carica e ricodifica l'audio in AAC (null se nessun audio selezionato)
+        val audio = audioUri?.let { AudioLoader.load(this, it) }
+
+        // NUOVO: durata totale = durata dell'audio; senza audio si usa lo slider fps
+        val totalDurationUs = audio?.durationUs ?: (frames.size * (1_000_000L / fps))
+        if (totalDurationUs <= 0) {
+            throw AudioLoader.AudioLoadException("Durata audio non valida")
         }
 
-        saveToMovies(tempFile)
-        tempFile.delete()
+        // NUOVO: distribuzione uniforme delle immagini sulla durata totale
+        val frameDurationUs = totalDurationUs / frames.size
+        if (frameDurationUs <= 0) {
+            throw AudioLoader.AudioLoadException("Audio troppo breve per il numero di immagini")
+        }
+        val hintFps = ((frames.size * 1_000_000L) / totalDurationUs).toInt().coerceIn(1, 30)
+
+        val encoder = VideoEncoder(
+            tempFile, targetW, targetH, frameDurationUs, hintFps,
+            audio?.format,
+            audio?.samples ?: emptyList()
+        )
+        try {
+            encoder.start()
+            frames.forEachIndexed { index, frame ->
+                val bmp = BitmapUtils.decodeSampled(this, frame.uri, maxDim)
+                    ?.let { applyExifRotation(it, readExifOrientation(this, frame.uri)) }
+                    ?: throw IllegalStateException("Could not read an image")
+                encoder.addFrame(bmp)
+                onProgress(index + 1)
+            }
+            encoder.finish()   // scrive audio residuo, moov, e rilascia
+            saveToMovies(tempFile)
+        } finally {
+            encoder.release()
+        }
     }
 
     private fun saveToMovies(sourceFile: File) {
